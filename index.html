@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>美甲沙龍・員工業績紀錄系統</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- 引入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            milktea: {
+              bg: '#F7F3EE',       // 溫柔奶茶底色
+              surface: '#FFFFFF',  // 卡片純白
+              soft: '#EFE9E1',     // 淺米灰區塊
+              border: '#E5DDD3',   // 細緻邊框
+              accent: '#D4C3B3',   // 輔色奶茶
+              primary: '#A68A73',  // 主色調烤奶茶
+              primaryDark: '#8C715B', // 深烤奶茶（Hover/Active）
+              text: '#4A3F35',     // 深棕主文字
+              muted: '#8C7F73',    // 柔和灰棕副文字
+              badge: '#F3ECE4',    // 標籤底色
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #F7F3EE;
+      color: #4A3F35;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 自訂捲軸樣式，維持奶茶質感 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F7F3EE;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4C3B3;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A68A73;
+    }
+    /* 隱藏數字輸入框預設上下箭頭，讓介面更乾淨 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-milktea-accent selection:text-milktea-text">
+
+  <!-- 頂部導覽與員工切換區 (Sticky Header) -->
+  <header class="sticky top-0 z-30 bg-milktea-bg/95 backdrop-blur-md border-b border-milktea-border shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 pt-3 pb-2">
+      <!-- 標題列與月份選擇 / 匯出 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-milktea-primary text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+        <!-- 右側工具列：唯讀切換 + 月份篩選 + 匯出CSV -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="readonlyToggleBtn"
+            title="切換唯讀檢視模式（手機查看防誤觸）"
+            class="flex items-center gap-1.5 bg-white hover:bg-milktea-soft active:scale-95 text-milktea-text border border-milktea-border rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium transition shadow-xs"
+          >
+            <i data-lucide="eye" id="readonlyIcon" class="w-4 h-4 text-milktea-primary"></i>
+            <span id="readonlyBtnText">編輯模式</span>
+          </button>
+
+          <div class="relative flex items-center bg-white border border-milktea-border rounded-xl px-2.5 py-1.5 shadow-xs">
+            <i data-lucide="calendar" class="w-4 h-4 text-milktea-primary mr-1.5"></i>
+            <input 
+              type="month" 
+              id="monthFilter" 
+              class="text-sm font-medium text-milktea-text bg-transparent focus:outline-none cursor-pointer"
+            />
+          </div>
+          <button 
+            id="exportCsvBtn"
+            title="匯出當月 CSV 報表"
+            class="flex items-center gap-1.5 bg-white hover:bg-milktea-soft active:scale-95 text-milktea-text border border-milktea-border rounded-xl px-3 py-1.5 text-sm font-medium transition shadow-xs"
+          >
+            <i data-lucide="download" class="w-4 h-4 text-milktea-primary"></i>
+            <span class="hidden sm:inline">匯出報表</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 位員工分頁頁籤 -->
+      <nav class="grid grid-cols-4 gap-2 pb-1" aria-label="員工分頁">
+        <button data-staff="魚栗" class="staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 shadow-xs">
+          <span>魚栗</span>
+        </button>
+        <button data-staff="Anna" class="staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 shadow-xs">
+          <span>Anna</span>
+        </button>
+        <button data-staff="邱邱" class="staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 shadow-xs">
+          <span>邱邱</span>
+        </button>
+        <button data-staff="貝拉" class="staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 shadow-xs">
+          <span>貝拉</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-28 space-y-5">
+
+    <!-- 頂部即時統計看板 -->
+    <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+      <!-- 目前業績金額 (原價) -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-milktea-border shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between text-milktea-muted text-xs sm:text-sm font-medium mb-1">
+          <span>目前業績金額</span>
+          <i data-lucide="award" class="w-4 h-4 text-milktea-primary hidden sm:block"></i>
+        </div>
+        <div class="text-lg sm:text-2xl font-bold text-milktea-text tracking-tight">
+          <span class="text-xs sm:text-sm font-normal text-milktea-muted mr-0.5">$</span><span id="topTotalOriginal">0</span>
+        </div>
+        <div class="text-[11px] text-milktea-muted mt-0.5">原價累計</div>
+      </div>
+
+      <!-- 目前實收金額 -->
+      <div class="bg-milktea-primary text-white rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between text-white/85 text-xs sm:text-sm font-medium mb-1">
+          <span>目前實收金額</span>
+          <i data-lucide="wallet" class="w-4 h-4 text-white/90 hidden sm:block"></i>
+        </div>
+        <div class="text-lg sm:text-2xl font-bold tracking-tight">
+          <span class="text-xs sm:text-sm font-normal text-white/80 mr-0.5">$</span><span id="topTotalActual">0</span>
+        </div>
+        <div class="text-[11px] text-white/80 mt-0.5">實際入帳</div>
+      </div>
+
+      <!-- 目前累積客數 -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-milktea-border shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between text-milktea-muted text-xs sm:text-sm font-medium mb-1">
+          <span>目前累積客數</span>
+          <i data-lucide="users" class="w-4 h-4 text-milktea-primary hidden sm:block"></i>
+        </div>
+        <div class="text-lg sm:text-2xl font-bold text-milktea-text tracking-tight">
+          <span id="topTotalCount">0</span><span class="text-xs sm:text-sm font-normal text-milktea-muted ml-1">位</span>
+        </div>
+        <div class="text-[11px] text-milktea-muted mt-0.5"><span id="currentStaffBadge">魚栗</span>・本月服務</div>
+      </div>
+    </section>
+
+    <!-- 新增 / 編輯業績紀錄卡片 -->
+    <section id="formSection" class="bg-white rounded-3xl border border-milktea-border shadow-sm overflow-hidden transition-all">
+      <!-- 唯讀檢視模式提示橫幅 -->
+      <div id="readonlyBanner" class="hidden bg-amber-50/90 border-b border-amber-200/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+        <div class="flex items-center gap-2 font-medium">
+          <i data-lucide="lock" class="w-4 h-4 text-amber-700 shrink-0"></i>
+          <span>目前為「唯讀檢視模式」：可切換員工、月份與查看報表，新增／修改／刪除已鎖定。</span>
+        </div>
+        <button
+          type="button"
+          id="unlockEditBtn"
+          class="px-3 py-1 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs font-bold transition shrink-0"
+        >
+          解鎖編輯
+        </button>
+      </div>
+
+      <!-- 表單標題列 -->
+      <div class="bg-milktea-soft/70 px-5 py-3.5 border-b border-milktea-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-milktea-primary"></span>
+          <h2 id="formTitle" class="font-bold text-base text-milktea-text">新增「魚栗」的業績紀錄</h2>
+        </div>
+        <button 
+          type="button" 
+          id="resetFormBtn"
+          class="text-xs text-milktea-muted hover:text-milktea-text flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-milktea-soft transition"
+        >
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          清空重填
+        </button>
+      </div>
+
+      <form id="recordForm" class="p-4 sm:p-6 space-y-5">
+        <input type="hidden" id="editingRecordId" value="" />
+
+        <!-- 第一列：日期 & 手/足部位切換 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- 日期選擇 -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted uppercase tracking-wider mb-1.5">服務日期</label>
+            <div class="relative">
+              <input 
+                type="date" 
+                id="recordDate" 
+                required
+                class="w-full bg-milktea-bg/60 border border-milktea-border rounded-2xl px-4 py-2.5 text-sm font-medium text-milktea-text focus:outline-none focus:border-milktea-primary focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          <!-- 手 / 足部位切換 -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted uppercase tracking-wider mb-1.5">施作部位（切換自動更新單價）</label>
+            <div class="grid grid-cols-2 gap-2 p-1 bg-milktea-soft rounded-2xl border border-milktea-border">
+              <button 
+                type="button" 
+                id="partHandBtn" 
+                data-part="手"
+                class="part-btn py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-milktea-primary text-white shadow-xs"
+              >
+                <span>✋ 手部服務</span>
+              </button>
+              <button 
+                type="button" 
+                id="partFootBtn" 
+                data-part="足"
+                class="part-btn py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-milktea-muted hover:text-milktea-text"
+              >
+                <span>🦶 足部服務</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 服務項目快速點選區 -->
+        <div class="space-y-4 bg-milktea-bg/50 p-4 rounded-2xl border border-milktea-border/80">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-milktea-text flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4 text-milktea-primary"></i>
+              點選服務項目（自動計算原價）
+            </span>
+            <span id="partPriceHint" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-milktea-badge text-milktea-primary">目前顯示：手部價格</span>
+          </div>
+
+          <!-- 1. 主款式（單選或可搭配造型） -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted mb-2">主要款式</label>
+            <div id="mainStyleContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+              <!-- 由 JS 動態渲染手/足對應價格按鈕 -->
+            </div>
+            <!-- 造型自訂金額輸入框 (當點選「造型」時展開) -->
+            <div id="customStyleBox" class="hidden mt-2.5 p-3 bg-white rounded-xl border border-milktea-primary/40 flex items-center justify-between gap-3">
+              <span class="text-xs font-semibold text-milktea-text">✨ 造型自訂原價金額：</span>
+              <div class="flex items-center gap-1">
+                <span class="text-sm text-milktea-muted">$</span>
+                <input 
+                  type="number" 
+                  id="customStylePrice" 
+                  placeholder="輸入造型金額" 
+                  min="0"
+                  class="w-28 bg-milktea-bg border border-milktea-border rounded-lg px-2.5 py-1.5 text-sm font-bold text-right text-milktea-text focus:outline-none focus:border-milktea-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 卸甲服務（單選） -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted mb-2">卸甲服務</label>
+            <div id="removalContainer" class="grid grid-cols-3 gap-2">
+              <!-- 由 JS 動態渲染：無卸甲 / 本店卸甲 / 他店卸甲 -->
+            </div>
+          </div>
+
+          <!-- 3. 加購選項（可多選） -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted mb-2">色彩與底色加購（可複選）</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <!-- 跳色 +50/色 -->
+              <div class="bg-white border border-milktea-border rounded-xl p-2.5 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-bold text-milktea-text">跳色</span>
+                  <span class="text-[11px] font-medium text-milktea-primary">+$50/色</span>
+                </div>
+                <div class="flex items-center justify-between bg-milktea-bg rounded-lg p-1">
+                  <button type="button" onclick="adjustQty('jumpColor', -1)" class="w-7 h-7 rounded-md bg-white text-milktea-text font-bold shadow-2xs active:scale-95">-</button>
+                  <span id="qty-jumpColor" class="text-xs font-bold px-2">0 色</span>
+                  <button type="button" onclick="adjustQty('jumpColor', 1)" class="w-7 h-7 rounded-md bg-milktea-primary text-white font-bold shadow-2xs active:scale-95">+</button>
+                </div>
+              </div>
+
+              <!-- 特殊色 +50 -->
+              <button type="button" id="addon-specialColor" onclick="toggleAddon('specialColor')" class="addon-btn bg-white border border-milktea-border rounded-xl p-2.5 text-left transition flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-bold">特殊色</span>
+                  <span class="w-4 h-4 rounded-full border border-milktea-border flex items-center justify-center text-[10px] check-icon">✓</span>
+                </div>
+                <span class="text-xs font-semibold text-milktea-primary mt-2">+$50</span>
+              </button>
+
+              <!-- 加底色 +100 -->
+              <button type="button" id="addon-baseColor" onclick="toggleAddon('baseColor')" class="addon-btn bg-white border border-milktea-border rounded-xl p-2.5 text-left transition flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-bold">加底色</span>
+                  <span class="w-4 h-4 rounded-full border border-milktea-border flex items-center justify-center text-[10px] check-icon">✓</span>
+                </div>
+                <span class="text-xs font-semibold text-milktea-primary mt-2">+$100</span>
+              </button>
+
+              <!-- 加特殊底色 +150 -->
+              <button type="button" id="addon-specialBaseColor" onclick="toggleAddon('specialBaseColor')" class="addon-btn bg-white border border-milktea-border rounded-xl p-2.5 text-left transition flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-bold">加特殊底色</span>
+                  <span class="w-4 h-4 rounded-full border border-milktea-border flex items-center justify-center text-[10px] check-icon">✓</span>
+                </div>
+                <span class="text-xs font-semibold text-milktea-primary mt-2">+$150</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. 延甲與補甲（計指數量） -->
+          <div>
+            <label class="block text-xs font-semibold text-milktea-muted mb-2">延甲 / 補甲（按指計算）</label>
+            <div id="extensionContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <!-- 由 JS 動態渲染（手部顯示甲片100/凝膠130/纖維50；足部顯示足延甲120/纖維50） -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 自動產生的項目明細文字（可微調補充） -->
+        <div>
+          <label class="block text-xs font-semibold text-milktea-muted uppercase tracking-wider mb-1.5">
+            項目明細紀錄（點選上方自動帶入，亦可直接修改文字）
+          </label>
+          <input 
+            type="text" 
+            id="serviceSummaryText" 
+            placeholder="例如：[手] 貓眼 + 跳色(2色) + 本店卸甲"
+            required
+            class="w-full bg-milktea-bg/60 border border-milktea-border rounded-2xl px-4 py-2.5 text-sm text-milktea-text focus:outline-none focus:border-milktea-primary focus:bg-white transition"
+          />
+        </div>
+
+        <!-- 優惠使用（純標籤點選，不自動改動金額） -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-semibold text-milktea-muted uppercase tracking-wider">優惠使用（僅標記紀錄，不自動扣減實收）</label>
+          </div>
+          <div class="flex flex-wrap gap-2" id="promoContainer">
+            <button type="button" data-promo="無優惠" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">無優惠</button>
+            <button type="button" data-promo="95折" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">95折</button>
+            <button type="button" data-promo="壽星折$100" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">壽星折$100</button>
+            <button type="button" data-promo="集點免費卸甲" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">集點免費卸甲</button>
+            <button type="button" data-promo="85折" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">85折</button>
+            <button type="button" data-promo="其他" class="promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition">其他（手動輸入）</button>
+          </div>
+          <!-- 當點選「其他」時顯示手動輸入框 -->
+          <div id="customPromoBox" class="hidden mt-2.5">
+            <input 
+              type="text" 
+              id="customPromoInput" 
+              placeholder="請輸入其他優惠內容或折抵金額（例如：VIP折200、體驗券...）"
+              class="w-full bg-milktea-bg/60 border border-milktea-primary/50 rounded-xl px-3.5 py-2 text-xs text-milktea-text focus:outline-none focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <!-- 金額區（業績原價 vs 實收金額）與 備註欄 -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-1">
+          <!-- 業績金額（原價） -->
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-semibold text-milktea-muted mb-1.5">業績金額（原價）</label>
+            <div class="relative flex items-center">
+              <span class="absolute left-3.5 text-sm font-bold text-milktea-muted">$</span>
+              <input 
+                type="number" 
+                id="originalPrice" 
+                required
+                min="0"
+                value="0"
+                class="w-full bg-milktea-bg/60 border border-milktea-border rounded-2xl pl-8 pr-3 py-2.5 text-base font-bold text-milktea-text focus:outline-none focus:border-milktea-primary focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          <!-- 實收金額 -->
+          <div class="sm:col-span-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-semibold text-milktea-primary">實收金額</label>
+              <button type="button" id="syncPriceBtn" class="text-[11px] text-milktea-muted hover:text-milktea-primary underline">同原價</button>
+            </div>
+            <div class="relative flex items-center">
+              <span class="absolute left-3.5 text-sm font-bold text-milktea-primary">$</span>
+              <input 
+                type="number" 
+                id="actualPrice" 
+                required
+                min="0"
+                value="0"
+                class="w-full bg-milktea-badge/70 border border-milktea-primary/50 rounded-2xl pl-8 pr-3 py-2.5 text-base font-bold text-milktea-text focus:outline-none focus:border-milktea-primary focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          <!-- 備註欄 -->
+          <div class="sm:col-span-6">
+            <label class="block text-xs font-semibold text-milktea-muted mb-1.5">備註欄（客名、付款方式、備註事項）</label>
+            <input 
+              type="text" 
+              id="recordNote" 
+              placeholder="例如：陳小姐 / LINE Pay / 新客指定"
+              class="w-full bg-milktea-bg/60 border border-milktea-border rounded-2xl px-4 py-2.5 text-sm text-milktea-text focus:outline-none focus:border-milktea-primary focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <!-- 送出按鈕 -->
+        <div class="pt-2 flex items-center gap-3">
+          <button 
+            type="submit" 
+            id="submitBtn"
+            class="flex-1 bg-milktea-primary hover:bg-milktea-primaryDark active:scale-[0.99] text-white font-bold py-3.5 px-6 rounded-2xl shadow-sm transition flex items-center justify-center gap-2 text-base"
+          >
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            <span id="submitBtnText">儲存此筆業績紀錄</span>
+          </button>
+          <button 
+            type="button" 
+            id="cancelEditBtn"
+            class="hidden bg-milktea-soft hover:bg-milktea-border text-milktea-text font-semibold py-3.5 px-5 rounded-2xl transition text-sm"
+          >
+            取消編輯
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 業績明細列表區 -->
+    <section class="bg-white rounded-3xl border border-milktea-border shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-milktea-border flex flex-wrap items-center justify-between gap-2 bg-milktea-soft/40">
+        <div class="flex items-center gap-2">
+          <i data-lucide="clipboard-list" class="w-5 h-5 text-milktea-primary"></i>
+          <h3 class="font-bold text-base text-milktea-text">
+            <span id="listStaffName" class="text-milktea-primary">魚栗</span> 的業績明細
+            <span id="listMonthLabel" class="text-xs font-normal text-milktea-muted ml-1">(2026-11)</span>
+          </h3>
+        </div>
+        <span id="listCountBadge" class="text-xs font-semibold px-3 py-1 rounded-full bg-milktea-badge text-milktea-text">
+          共 0 筆紀錄
+        </span>
+      </div>
+
+      <!-- 列表內容容器（桌機版表格 + 手機版精緻卡片自適應） -->
+      <div id="recordsContainer" class="divide-y divide-milktea-border">
+        <!-- 載入中狀態 -->
+        <div class="p-10 text-center text-milktea-muted text-sm">
+          正在載入業績資料...
+        </div>
+      </div>
+
+      <!-- 列表底部加總列 -->
+      <div class="bg-milktea-soft/90 px-5 py-4 border-t border-milktea-border flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm font-semibold text-milktea-text">
+          本月小計（<span id="tableFooterStaff">魚栗</span>）：
+          <span class="ml-1 px-2.5 py-0.5 rounded-lg bg-white border border-milktea-border text-milktea-primary font-bold">
+            累積 <span id="tableFooterCount">0</span> 客
+          </span>
+        </div>
+        <div class="flex items-center gap-4 sm:gap-6 text-sm">
+          <div>
+            <span class="text-xs text-milktea-muted mr-1">業績原價總計</span>
+            <span class="font-bold text-milktea-text text-base">$<span id="tableFooterOriginal">0</span></span>
+          </div>
+          <div>
+            <span class="text-xs text-milktea-muted mr-1">實收總計</span>
+            <span class="font-bold text-milktea-primary text-lg">$<span id="tableFooterActual">0</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 底部固定懸浮加總欄 (Mobile & Tablet 滑動時隨時可見) -->
+  <footer class="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-milktea-border shadow-[0_-4px_16px_rgba(74,63,53,0.06)]">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-milktea-primary bg-milktea-badge px-2.5 py-1 rounded-xl" id="stickyStaffName">魚栗</span>
+        <span class="text-milktea-muted">客數 <strong class="text-milktea-text text-sm sm:text-base" id="stickyCount">0</strong></span>
+      </div>
+      <div class="flex items-center gap-3 sm:gap-6">
+        <div class="text-right">
+          <span class="text-[11px] text-milktea-muted block sm:inline sm:mr-1">業績原價</span>
+          <span class="font-bold text-milktea-text text-sm sm:text-base">$<span id="stickyOriginal">0</span></span>
+        </div>
+        <div class="h-6 w-px bg-milktea-border"></div>
+        <div class="text-right">
+          <span class="text-[11px] text-milktea-muted block sm:inline sm:mr-1">實收總額</span>
+          <span class="font-bold text-milktea-primary text-base sm:text-lg">$<span id="stickyActual">0</span></span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 自訂確認刪除 Modal（絕不使用原生 confirm/alert） -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 border border-milktea-border shadow-xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-2xl bg-rose-50 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-milktea-text">確定刪除此筆紀錄？</h3>
+      </div>
+      <p id="deleteModalDesc" class="text-sm text-milktea-muted leading-relaxed">
+        刪除後將無法復原，並會同步更新該員工的本月業績統計。
+      </p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button id="cancelDeleteBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-milktea-muted hover:bg-milktea-soft transition">
+          取消
+        </button>
+        <button id="confirmDeleteBtn" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-rose-500 hover:bg-rose-600 text-white shadow-xs transition">
+          確認刪除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示訊息 -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div class="bg-milktea-text text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-milktea-accent"></i>
+      <span id="toastMessage">已儲存紀錄</span>
+    </div>
+  </div>
+
+  <!-- Firebase SDK 與應用程式主邏輯 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==========================================
+    // 1. 價目表與狀態定義
+    // ==========================================
+    const STAFF_LIST = ['魚栗', 'Anna', '邱邱', '貝拉'];
+
+    const PRICING = {
+      手: {
+        styles: [
+          { id: 'single', name: '單色', price: 900 },
+          { id: 'cateye', name: '貓眼', price: 1000 },
+          { id: 'mirror', name: '鏡面', price: 1100 },
+          { id: 'french', name: '法式', price: 1200 },
+          { id: 'gradient', name: '漸層', price: 1100 },
+          { id: 'custom', name: '造型', price: 0, isCustom: true }
+        ],
+        removal: [
+          { id: 'none', name: '無卸甲', price: 0 },
+          { id: 'own', name: '本店卸甲', price: 150 },
+          { id: 'other', name: '他店卸甲', price: 250 }
+        ],
+        extensions: [
+          { id: 'tipExt', name: '甲片延甲', unitPrice: 100 },
+          { id: 'gelExt', name: '凝膠延甲', unitPrice: 130 },
+          { id: 'fiberFix', name: '纖維補甲', unitPrice: 50 }
+        ]
+      },
+      足: {
+        styles: [
+          { id: 'single', name: '單色', price: 1000 },
+          { id: 'cateye', name: '貓眼', price: 1200 },
+          { id: 'mirror', name: '鏡面', price: 1300 },
+          { id: 'french', name: '法式', price: 1400 },
+          { id: 'gradient', name: '漸層', price: 1100 },
+          { id: 'custom', name: '造型', price: 0, isCustom: true }
+        ],
+        removal: [
+          { id: 'none', name: '無卸甲', price: 0 },
+          { id: 'own', name: '本店卸甲', price: 200 },
+          { id: 'other', name: '他店卸甲', price: 400 }
+        ],
+        extensions: [
+          { id: 'footExt', name: '足部延甲', unitPrice: 120 },
+          { id: 'fiberFix', name: '纖維補甲', unitPrice: 50 }
+        ]
+      }
+    };
+
+    // 應用程式全域狀態
+    let currentStaff = '魚栗';
+    let currentMonth = ''; // 格式 YYYY-MM
+    let allRecords = [];   // 從雲端同步的所有紀錄
+    let currentUser = null;
+    let db = null;
+    let appId = 'moon-28376';
+    let pendingDeleteId = null;
+    let isActualManuallyEdited = false; // 追蹤實收金額是否已被使用者手動改過
+    let isReadOnly = false; // 唯讀檢視模式狀態
+    // 表單點選狀態
+    let formState = {
+      part: '手',
+      styleId: 'single',
+      customStylePrice: 0,
+      removalId: 'none',
+      addons: {
+        jumpColor: 0,         // 跳色數量 (+50/色)
+        specialColor: false,  // 特殊色 (+50)
+        baseColor: false,     // 加底色 (+100)
+        specialBaseColor: false // 加特殊底色 (+150)
+      },
+      quantities: {
+        tipExt: 0,
+        gelExt: 0,
+        footExt: 0,
+        fiberFix: 0
+      },
+      promo: '無優惠',
+      customPromoText: ''
+    };
+
+    // ==========================================
+    // 2. 初始化日期與介面
+    // ==========================================
+    function getTodayString() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function initAppUI() {
+      lucide.createIcons();
+      // 綁定唯讀檢視模式切換按鈕
+      document.getElementById('readonlyToggleBtn').addEventListener('click', () => {
+        setReadOnlyMode(!isReadOnly);
+      });
+      document.getElementById('unlockEditBtn').addEventListener('click', () => {
+        setReadOnlyMode(false);
+      });
+
+      // 檢查網址是否帶有 ?readonly=1
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('readonly') === '1') {
+        setReadOnlyMode(true);
+      }
+
+      // 綁定月份篩選器
+      document.getElementById('monthFilter').addEventListener('change', (e) => {
+        currentMonth = e.target.value;
+        renderDashboardAndList();
+      });
+
+      // 綁定手 / 足按鈕
+      document.querySelectorAll('.part-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchPart(btn.dataset.part);
+        });
+      });
+
+      // 造型自訂金額輸入監聽
+      document.getElementById('customStylePrice').addEventListener('input', (e) => {
+        formState.customStylePrice = parseInt(e.target.value, 10) || 0;
+        recalculateForm();
+      });
+
+      // 實收金額手動修改監聽
+      document.getElementById('actualPrice').addEventListener('input', () => {
+        isActualManuallyEdited = true;
+      });
+
+      // 「同原價」快速按鈕
+      document.getElementById('syncPriceBtn').addEventListener('click', () => {
+        const orig = document.getElementById('originalPrice').value;
+        document.getElementById('actualPrice').value = orig;
+        isActualManuallyEdited = false;
+        showToast('實收金額已同步為原價');
+      });
+
+      // 優惠標籤點選
+      document.querySelectorAll('.promo-btn').forEach(btn => {
+    function setReadOnlyMode(enableReadOnly) {
+      isReadOnly = Boolean(enableReadOnly);
+
+      const btn = document.getElementById('readonlyToggleBtn');
+      const btnText = document.getElementById('readonlyBtnText');
+      const icon = document.getElementById('readonlyIcon');
+      const banner = document.getElementById('readonlyBanner');
+      const formEl = document.getElementById('recordForm');
+      const resetBtn = document.getElementById('resetFormBtn');
+
+      if (isReadOnly) {
+        btn.className = 'flex items-center gap-1.5 bg-amber-800 text-white border border-amber-900 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold transition shadow-xs';
+        btnText.textContent = '唯讀中';
+        icon.setAttribute('data-lucide', 'lock');
+        banner.classList.remove('hidden');
+        formEl.classList.add('opacity-60', 'pointer-events-none', 'select-none');
+        resetBtn.classList.add('hidden');
+        showToast('已切換為「唯讀檢視模式」');
+      } else {
+        btn.className = 'flex items-center gap-1.5 bg-white hover:bg-milktea-soft active:scale-95 text-milktea-text border border-milktea-border rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium transition shadow-xs';
+        btnText.textContent = '編輯模式';
+        icon.setAttribute('data-lucide', 'eye');
+        banner.classList.add('hidden');
+        formEl.classList.remove('opacity-60', 'pointer-events-none', 'select-none');
+        resetBtn.classList.remove('hidden');
+        showToast('已解鎖為「編輯模式」');
+      }
+
+      lucide.createIcons();
+      renderDashboardAndList();
+    }
+
+    // ==========================================
+    // 3. 員工與部位切換邏輯
+    // ==========================================
+    function switchStaff(staffName) {
+      currentStaff = staffName;
+      updateStaffTabStyles();
+      // 如果目前不是在編輯舊紀錄，順便更新表單標題的員工名字
+      if (!document.getElementById('editingRecordId').value) {
+        document.getElementById('formTitle').textContent = `新增「${currentStaff}」的業績紀錄`;
+      }
+      renderDashboardAndList();
+    }
+
+    function updateStaffTabStyles() {
+      document.querySelectorAll('.staff-tab').forEach(btn => {
+        if (btn.dataset.staff === currentStaff) {
+          btn.className = 'staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-bold transition-all duration-200 flex items-center justify-center gap-1.5 bg-milktea-primary text-white shadow-sm scale-[1.01]';
+        } else {
+          btn.className = 'staff-tab py-2.5 px-2 rounded-2xl text-sm sm:text-base font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 bg-white text-milktea-muted hover:text-milktea-text hover:bg-milktea-soft border border-milktea-border/70';
+        }
+      });
+
+      document.getElementById('currentStaffBadge').textContent = currentStaff;
+      document.getElementById('listStaffName').textContent = currentStaff;
+      document.getElementById('tableFooterStaff').textContent = currentStaff;
+      document.getElementById('stickyStaffName').textContent = currentStaff;
+    }
+
+    function switchPart(part) {
+      formState.part = part;
+      // 切換手/足時重設延甲數量（避免手部延甲殘留到足部）
+      formState.quantities.tipExt = 0;
+      formState.quantities.gelExt = 0;
+      formState.quantities.footExt = 0;
+
+      document.querySelectorAll('.part-btn').forEach(btn => {
+        if (btn.dataset.part === part) {
+          btn.className = 'part-btn py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-milktea-primary text-white shadow-xs';
+        } else {
+          btn.className = 'part-btn py-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-milktea-muted hover:text-milktea-text';
+        }
+      });
+
+      document.getElementById('partPriceHint').textContent = `目前顯示：${part}部價格`;
+      renderServiceOptions();
+      recalculateForm();
+    }
+
+    // ==========================================
+    // 4. 動態渲染手/足對應服務項目與計價邏輯
+    // ==========================================
+    function renderServiceOptions() {
+      const partData = PRICING[formState.part];
+
+      // 1. 渲染主款式按鈕
+      const styleContainer = document.getElementById('mainStyleContainer');
+      styleContainer.innerHTML = partData.styles.map(item => {
+        const isSelected = formState.styleId === item.id;
+        const priceLabel = item.isCustom ? '自訂金額' : `$${item.price}`;
+        return `
+          <button 
+            type="button" 
+            onclick="selectMainStyle('${item.id}')"
+            class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
+              isSelected 
+                ? 'bg-milktea-primary text-white border-milktea-primary shadow-xs' 
+                : 'bg-white text-milktea-text border-milktea-border hover:border-milktea-primary/60'
+            }"
+          >
+            <span class="text-xs font-bold">${item.name}</span>
+            <span class="text-xs mt-1 ${isSelected ? 'text-white/90 font-semibold' : 'text-milktea-primary font-medium'}">${priceLabel}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 顯示/隱藏造型自訂金額框
+      const customBox = document.getElementById('customStyleBox');
+      if (formState.styleId === 'custom') {
+        customBox.classList.remove('hidden');
+      } else {
+        customBox.classList.add('hidden');
+      }
+
+      // 2. 渲染卸甲按鈕
+      const removalContainer = document.getElementById('removalContainer');
+      removalContainer.innerHTML = partData.removal.map(item => {
+        const isSelected = formState.removalId === item.id;
+        return `
+          <button 
+            type="button" 
+            onclick="selectRemoval('${item.id}')"
+            class="p-2.5 rounded-xl border text-center transition flex flex-col items-center justify-center ${
+              isSelected 
+                ? 'bg-milktea-primary text-white border-milktea-primary shadow-xs' 
+                : 'bg-white text-milktea-text border-milktea-border hover:border-milktea-primary/60'
+            }"
+          >
+            <span class="text-xs font-bold">${item.name}</span>
+            <span class="text-[11px] mt-0.5 ${isSelected ? 'text-white/90' : 'text-milktea-muted'}">
+              ${item.price === 0 ? '$0' : `+$${item.price}`}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      // 3. 渲染延甲與補甲計指器
+      const extContainer = document.getElementById('extensionContainer');
+      extContainer.innerHTML = partData.extensions.map(ext => {
+        const qty = formState.quantities[ext.id] || 0;
+        return `
+          <div class="bg-white border ${qty > 0 ? 'border-milktea-primary bg-milktea-badge/30' : 'border-milktea-border'} rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-milktea-text">${ext.name}</div>
+              <div class="text-[11px] text-milktea-primary font-medium">$${ext.unitPrice} / 指</div>
+            </div>
+            <div class="flex items-center gap-1.5 bg-milktea-bg rounded-lg p-1">
+              <button type="button" onclick="adjustQty('${ext.id}', -1)" class="w-7 h-7 rounded-md bg-white text-milktea-text font-bold shadow-2xs active:scale-95">-</button>
+              <span class="text-xs font-bold w-8 text-center">${qty}指</span>
+              <button type="button" onclick="adjustQty('${ext.id}', 1)" class="w-7 h-7 rounded-md bg-milktea-primary text-white font-bold shadow-2xs active:scale-95">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 4. 更新加購項目視覺狀態
+      document.getElementById('qty-jumpColor').textContent = `${formState.addons.jumpColor} 色`;
+      ['specialColor', 'baseColor', 'specialBaseColor'].forEach(key => {
+        const btn = document.getElementById(`addon-${key}`);
+        const active = formState.addons[key];
+        const icon = btn.querySelector('.check-icon');
+        if (active) {
+          btn.classList.add('border-milktea-primary', 'bg-milktea-badge/60');
+          btn.classList.remove('bg-white', 'border-milktea-border');
+          icon.classList.add('bg-milktea-primary', 'text-white', 'border-milktea-primary');
+        } else {
+          btn.classList.remove('border-milktea-primary', 'bg-milktea-badge/60');
+          btn.classList.add('bg-white', 'border-milktea-border');
+          icon.classList.remove('bg-milktea-primary', 'text-white', 'border-milktea-primary');
+        }
+      });
+    }
+
+    // 供 HTML onclick 呼叫的互動函式
+    window.selectMainStyle = (id) => {
+      formState.styleId = id;
+      renderServiceOptions();
+      recalculateForm();
+      if (id === 'custom') {
+        setTimeout(() => document.getElementById('customStylePrice').focus(), 50);
+      }
+    };
+
+    window.selectRemoval = (id) => {
+      formState.removalId = id;
+      renderServiceOptions();
+      recalculateForm();
+    };
+
+    window.toggleAddon = (key) => {
+      formState.addons[key] = !formState.addons[key];
+      renderServiceOptions();
+      recalculateForm();
+    };
+
+    window.adjustQty = (key, delta) => {
+      if (key === 'jumpColor') {
+        formState.addons.jumpColor = Math.max(0, Math.min(10, formState.addons.jumpColor + delta));
+      } else {
+        formState.quantities[key] = Math.max(0, Math.min(10, (formState.quantities[key] || 0) + delta));
+      }
+      renderServiceOptions();
+      recalculateForm();
+    };
+
+    function selectPromo(promoName) {
+      formState.promo = promoName;
+      updatePromoStyles();
+      const customBox = document.getElementById('customPromoBox');
+      if (promoName === '其他') {
+        customBox.classList.remove('hidden');
+        document.getElementById('customPromoInput').focus();
+      } else {
+        customBox.classList.add('hidden');
+      }
+    }
+
+    function updatePromoStyles() {
+      document.querySelectorAll('.promo-btn').forEach(btn => {
+        if (btn.dataset.promo === formState.promo) {
+          btn.className = 'promo-btn px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-milktea-primary text-white border-milktea-primary shadow-2xs';
+        } else {
+          btn.className = 'promo-btn px-3.5 py-2 rounded-xl text-xs font-semibold border transition bg-white text-milktea-text border-milktea-border hover:bg-milktea-soft';
+        }
+      });
+    }
+
+    // 核心計算：將點選項目加總為業績金額（原價）並組裝明細文字
+    function recalculateForm() {
+      const partData = PRICING[formState.part];
+      let total = 0;
+      const summaryParts = [];
+
+      // 1. 主款式
+      const selectedStyle = partData.styles.find(s => s.id === formState.styleId);
+      if (selectedStyle) {
+        if (selectedStyle.isCustom) {
+          const customVal = parseInt(document.getElementById('customStylePrice').value, 10) || 0;
+          total += customVal;
+          summaryParts.push(`造型($${customVal})`);
+        } else {
+          total += selectedStyle.price;
+          summaryParts.push(selectedStyle.name);
+        }
+      }
+
+      // 2. 加購色系
+      if (formState.addons.jumpColor > 0) {
+        total += formState.addons.jumpColor * 50;
+        summaryParts.push(`跳色(${formState.addons.jumpColor}色)`);
+      }
+      if (formState.addons.specialColor) {
+        total += 50;
+        summaryParts.push('特殊色');
+      }
+      if (formState.addons.baseColor) {
+        total += 100;
+        summaryParts.push('加底色');
+      }
+      if (formState.addons.specialBaseColor) {
+        total += 150;
+        summaryParts.push('加特殊底色');
+      }
+
+      // 3. 卸甲
+      const selectedRemoval = partData.removal.find(r => r.id === formState.removalId);
+      if (selectedRemoval && selectedRemoval.price > 0) {
+        total += selectedRemoval.price;
+        summaryParts.push(selectedRemoval.name);
+      }
+
+      // 4. 延甲 / 補甲
+      partData.extensions.forEach(ext => {
+        const qty = formState.quantities[ext.id] || 0;
+        if (qty > 0) {
+          total += qty * ext.unitPrice;
+          summaryParts.push(`${ext.name}×${qty}指`);
+        }
+      });
+
+      // 更新原價與明細文字
+      document.getElementById('originalPrice').value = total;
+      if (!isActualManuallyEdited) {
+        document.getElementById('actualPrice').value = total;
+      }
+
+      const summaryString = `[${formState.part}] ` + (summaryParts.length > 0 ? summaryParts.join(' + ') : '基本服務');
+      document.getElementById('serviceSummaryText').value = summaryString;
+    }
+
+    // ==========================================
+    // 5. 表單送出、編輯與清空重設
+    // ==========================================
+    function resetFormToDefault() {
+      document.getElementById('editingRecordId').value = '';
+      document.getElementById('formTitle').textContent = `新增「${currentStaff}」的業績紀錄`;
+      document.getElementById('submitBtnText').textContent = '儲存此筆業績紀錄';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+
+      document.getElementById('recordDate').value = getTodayString();
+      document.getElementById('customStylePrice').value = '';
+      document.getElementById('customPromoInput').value = '';
+      document.getElementById('recordNote').value = '';
+
+      isActualManuallyEdited = false;
+      formState = {
+        part: '手',
+        styleId: 'single',
+        customStylePrice: 0,
+        removalId: 'none',
+        addons: {
+          jumpColor: 0,
+          specialColor: false,
+          baseColor: false,
+          specialBaseColor: false
+        },
+        quantities: {
+          tipExt: 0,
+          gelExt: 0,
+          footExt: 0,
+          fiberFix: 0
+        },
+        promo: '無優惠',
+        customPromoText: ''
+      };
+
+      switchPart('手');
+      selectPromo('無優惠');
+      recalculateForm();
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      if (isReadOnly) {
+        showToast('目前為唯讀檢視模式，請先解鎖編輯');
+        return;
+      }
+      if (!currentUser || !db) {
+        showToast('雲端尚未連線完成，請稍候再試');
+        return;
+      }
+
+      const dateVal = document.getElementById('recordDate').value;
+      const serviceText = document.getElementById('serviceSummaryText').value.trim();
+      const originalVal = Number(document.getElementById('originalPrice').value) || 0;
+      const actualVal = Number(document.getElementById('actualPrice').value) || 0;
+      const noteVal = document.getElementById('recordNote').value.trim();
+
+      let finalPromo = formState.promo;
+      if (formState.promo === '其他') {
+        const customPromo = document.getElementById('customPromoInput').value.trim();
+        finalPromo = customPromo ? `其他：${customPromo}` : '其他優惠';
+      }
+
+      const editingId = document.getElementById('editingRecordId').value;
+      const payload = {
+        staff: currentStaff,
+        date: dateVal,
+        month: dateVal.slice(0, 7),
+        part: formState.part,
+        serviceSummary: serviceText,
+        promo: finalPromo,
+        originalPrice: originalVal,
+        actualPrice: actualVal,
+        note: noteVal,
+        updatedAt: serverTimestamp()
+      };
+
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-70');
+
+      try {
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nail_records');
+        if (editingId) {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'nail_records', editingId);
+          await updateDoc(docRef, payload);
+          showToast('已更新該筆業績紀錄');
+        } else {
+          payload.createdAt = serverTimestamp();
+          await addDoc(colRef, payload);
+          showToast(`已新增「${currentStaff}」的業績紀錄`);
+        }
+
+        // 若新增的紀錄月份與目前篩選月份不同，自動切換過去方便查看
+        if (payload.month && payload.month !== currentMonth) {
+          currentMonth = payload.month;
+          document.getElementById('monthFilter').value = currentMonth;
+        }
+
+        resetFormToDefault();
+      } catch (err) {
+        console.error('儲存失敗:', err);
+        showToast('儲存時發生錯誤，請檢查網路連線');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-70');
+      }
+    }
+
+    // 點擊列表中的「編輯」
+    window.editRecord = (id) => {
+      if (isReadOnly) {
+        showToast('目前為唯讀檢視模式，無法修改紀錄');
+        return;
+      }
+      const target = allRecords.find(r => r.id === id);
+      if (!target) return;
+
+      document.getElementById('editingRecordId').value = target.id;
+      document.getElementById('formTitle').textContent = `編輯「${target.staff}」的業績紀錄`;
+      document.getElementById('submitBtnText').textContent = '確認修改並儲存';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+      document.getElementById('recordDate').value = target.date;
+      document.getElementById('serviceSummaryText').value = target.serviceSummary;
+      document.getElementById('originalPrice').value = target.originalPrice;
+      document.getElementById('actualPrice').value = target.actualPrice;
+      document.getElementById('recordNote').value = target.note || '';
+      isActualManuallyEdited = true;
+
+      // 還原部位
+      if (target.part === '足' || target.part === '手') {
+        switchPart(target.part);
+        // switchPart 會重設文字，因此重新填回原本儲存的明細與金額
+        document.getElementById('serviceSummaryText').value = target.serviceSummary;
+        document.getElementById('originalPrice').value = target.originalPrice;
+        document.getElementById('actualPrice').value = target.actualPrice;
+      }
+
+      // 還原優惠標籤
+      if (target.promo && target.promo.startsWith('其他：')) {
+        selectPromo('其他');
+        document.getElementById('customPromoInput').value = target.promo.replace('其他：', '');
+      } else {
+        const presets = ['無優惠', '95折', '壽星折$100', '集點免費卸甲', '85折', '其他'];
+        if (presets.includes(target.promo)) {
+          selectPromo(target.promo);
+        } else {
+          selectPromo('其他');
+          document.getElementById('customPromoInput').value = target.promo || '';
+        }
+      }
+
+      // 平滑捲動到表單頂部
+      document.getElementById('formSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('已載入紀錄至上方編輯區');
+    };
+
+    // ==========================================
+    // 6. 刪除紀錄 Modal 邏輯
+    // ==========================================
+    window.promptDeleteRecord = (id) => {
+      if (isReadOnly) {
+        showToast('目前為唯讀檢視模式，無法刪除紀錄');
+        return;
+      }
+      const target = allRecords.find(r => r.id === id);
+      if (!target) return;
+      pendingDeleteId = id;
+      document.getElementById('deleteModalDesc').textContent = 
+        `確定要刪除 ${target.date}「${target.serviceSummary}」（實收 $${target.actualPrice}）這筆紀錄嗎？`;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function executeDeleteRecord() {
+      if (!pendingDeleteId || !db) return;
+      const idToDelete = pendingDeleteId;
+      closeDeleteModal();
+
+      try {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'nail_records', idToDelete));
+        if (document.getElementById('editingRecordId').value === idToDelete) {
+          resetFormToDefault();
+        }
+        showToast('已刪除該筆紀錄');
+      } catch (err) {
+        console.error('刪除失敗:', err);
+        showToast('刪除失敗，請稍後再試');
+      }
+    }
+
+    // ==========================================
+    // 7. 渲染統計看板與業績列表
+    // ==========================================
+    function renderDashboardAndList() {
+      // 篩選出「目前選中員工」且「屬於目前選中月份」的紀錄
+      const filtered = allRecords
+        .filter(item => item.staff === currentStaff && (item.month === currentMonth || (item.date && item.date.startsWith(currentMonth))))
+        .sort((a, b) => {
+          // 依日期新到舊排序，同日則依建立時間新到舊
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          const timeA = a.createdAt?.seconds || 0;
+          const timeB = b.createdAt?.seconds || 0;
+          return timeB - timeA;
+        });
+
+      // 計算加總
+      let sumOriginal = 0;
+      let sumActual = 0;
+      filtered.forEach(r => {
+        sumOriginal += Number(r.originalPrice) || 0;
+        sumActual += Number(r.actualPrice) || 0;
+      });
+      const totalCount = filtered.length;
+
+      // 更新頂部看板
+      document.getElementById('topTotalOriginal').textContent = sumOriginal.toLocaleString();
+      document.getElementById('topTotalActual').textContent = sumActual.toLocaleString();
+      document.getElementById('topTotalCount').textContent = totalCount;
+
+      // 更新列表標題與底部加總列
+      document.getElementById('listMonthLabel').textContent = `(${currentMonth})`;
+      document.getElementById('listCountBadge').textContent = `共 ${totalCount} 筆紀錄`;
+      document.getElementById('tableFooterCount').textContent = totalCount;
+      document.getElementById('tableFooterOriginal').textContent = sumOriginal.toLocaleString();
+      document.getElementById('tableFooterActual').textContent = sumActual.toLocaleString();
+
+      // 更新底部固定懸浮列
+      document.getElementById('stickyCount').textContent = totalCount;
+      document.getElementById('stickyOriginal').textContent = sumOriginal.toLocaleString();
+      document.getElementById('stickyActual').textContent = sumActual.toLocaleString();
+
+      // 渲染明細項目
+      const container = document.getElementById('recordsContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 px-4 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-milktea-soft text-milktea-primary mx-auto flex items-center justify-center">
+              <i data-lucide="calendar-heart" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-milktea-text">「${currentStaff}」在 ${currentMonth} 尚無業績紀錄</p>
+            <p class="text-xs text-milktea-muted">可使用上方表單快速點選項目並儲存第一筆紀錄</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isPromoActive = item.promo && item.promo !== '無優惠';
+        const promoBadge = isPromoActive
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">${escapeHtml(item.promo)}</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-milktea-bg text-milktea-muted">無優惠</span>`;
+
+        const noteHtml = item.note
+          ? `<div class="text-xs text-milktea-muted mt-1 flex items-start gap-1">
+               <span class="shrink-0 text-milktea-primary">備註：</span>
+               <span>${escapeHtml(item.note)}</span>
+             </div>`
+          : '';
+
+        return `
+          <div class="p-4 sm:px-5 hover:bg-milktea-bg/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- 左側：日期、項目、優惠、備註 -->
+            <div class="space-y-1 flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-milktea-primary bg-milktea-badge px-2.5 py-0.5 rounded-lg">
+                  ${escapeHtml(item.date)}
+                </span>
+                ${promoBadge}
+              </div>
+              <div class="text-sm sm:text-base font-bold text-milktea-text break-words pt-0.5">
+                ${escapeHtml(item.serviceSummary)}
+              </div>
+              ${noteHtml}
+            </div>
+
+            <!-- 右側：金額與操作按鈕 -->
+            <div class="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-milktea-border/60">
+              <div class="flex items-center gap-4 text-right">
+                <div>
+                  <div class="text-[11px] text-milktea-muted">業績原價</div>
+                  <div class="text-sm font-semibold text-milktea-text">$${Number(item.originalPrice).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-milktea-primary font-medium">實收金額</div>
+                  <div class="text-base sm:text-lg font-bold text-milktea-primary">$${Number(item.actualPrice).toLocaleString()}</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 pl-2 border-l border-milktea-border">
+                <button
+                  type="button"
+                  onclick="editRecord('${item.id}')"
+                  title="${isReadOnly ? '唯讀模式已鎖定編輯' : '編輯紀錄'}"
+                  ${isReadOnly ? 'disabled' : ''}
+                  class="p-2 rounded-xl transition ${
+                    isReadOnly
+                      ? 'text-milktea-muted/40 cursor-not-allowed'
+                      : 'text-milktea-muted hover:text-milktea-primary hover:bg-milktea-soft'
+                  }"
+                >
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button
+                  type="button"
+                  onclick="promptDeleteRecord('${item.id}')"
+                  title="${isReadOnly ? '唯讀模式已鎖定刪除' : '刪除紀錄'}"
+                  ${isReadOnly ? 'disabled' : ''}
+                  class="p-2 rounded-xl transition ${
+                    isReadOnly
+                      ? 'text-milktea-muted/40 cursor-not-allowed'
+                      : 'text-milktea-muted hover:text-rose-600 hover:bg-rose-50'
+                  }"
+                >
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // 8. 匯出當月 CSV 報表
+    // ==========================================
+    function exportCurrentMonthCSV() {
+      const filtered = allRecords
+        .filter(item => item.staff === currentStaff && (item.month === currentMonth || (item.date && item.date.startsWith(currentMonth))))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      if (filtered.length === 0) {
+        showToast(`${currentStaff} 在 ${currentMonth} 沒有可匯出的紀錄`);
+        return;
+      }
+
+      let sumOrig = 0;
+      let sumAct = 0;
+      const rows = [
+        ['員工姓名', '服務日期', '施作部位', '服務項目明細', '優惠使用', '業績金額(原價)', '實收金額', '備註']
+      ];
+
+      filtered.forEach(r => {
+        const orig = Number(r.originalPrice) || 0;
+        const act = Number(r.actualPrice) || 0;
+        sumOrig += orig;
+        sumAct += act;
+        rows.push([
+          r.staff,
+          r.date,
+          r.part || '',
+          `"${(r.serviceSummary || '').replace(/"/g, '""')}"`,
+          `"${(r.promo || '無優惠').replace(/"/g, '""')}"`,
+          orig,
+          act,
+          `"${(r.note || '').replace(/"/g, '""')}"`
+        ]);
+      });
+
+      // 加入底部加總列
+      rows.push([]);
+      rows.push(['總計', `累積客數：${filtered.length} 位`, '', '', '', sumOrig, sumAct, '']);
+
+      // 加上 UTF-8 BOM 確保 Excel 開啟中文不亂碼
+      const csvContent = '\uFEFF' + rows.map(e => e.join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `美甲業績報表_${currentStaff}_${currentMonth}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`已匯出「${currentStaff}_${currentMonth}」報表`);
+    }
+
+    // ==========================================
+    // 9. 工具函式
+    // ==========================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    // ==========================================
+    // 10. Firebase 雲端連線與即時資料同步
+    // ==========================================
+    async function initFirebaseSync() {
+      try {
+        const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+          ? JSON.parse(__firebase_config)
+          : {
+              apiKey: "AIzaSyBFN8Y0z63Hpt_bLfWVNoujmwHns2XrZEo",
+              authDomain: "moon-28376.firebaseapp.com",
+              projectId: "moon-28376",
+              storageBucket: "moon-28376.firebasestorage.app",
+              messagingSenderId: "693105460411",
+              appId: "1:693105460411:web:440a1eb9d33b59b827d59e",
+              measurementId: "G-0MKP41XSYD"
+            };
+
+        appId = (typeof __app_id !== 'undefined' && __app_id)
+          ? __app_id
+          : (firebaseConfig.projectId || 'moon-28376');
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        // 優先使用自訂 Token 登入，否則匿名登入
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            const dot = document.getElementById('syncDot');
+            dot.classList.remove('bg-amber-500', 'animate-pulse');
+            dot.classList.add('bg-emerald-500');
+            document.getElementById('syncStatusText').innerHTML = `
+              <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              雲端即時同步已連線
+            `;
+
+            // 監聽公開共用路徑下的業績紀錄集合
+            const recordsCol = collection(db, 'artifacts', appId, 'public', 'data', 'nail_records');
+            onSnapshot(recordsCol, (snapshot) => {
+              allRecords = snapshot.docs.map(docSnap => ({
+                id: docSnap.id,
+                ...docSnap.data()
+              }));
+              renderDashboardAndList();
+            }, (error) => {
+              console.error('Firestore 監聽錯誤:', error);
+              showToast('讀取雲端資料時發生錯誤');
+            });
+          }
+        });
+      } catch (err) {
+        console.error('Firebase 初始化錯誤:', err);
+        document.getElementById('syncStatusText').textContent = '雲端連線異常，請重新整理';
+      }
+    }
+
+    // 啟動應用程式
+    window.addEventListener('DOMContentLoaded', () => {
+      initAppUI();
+      initFirebaseSync();
+    });
+  </script>
+</body>
+</html>
